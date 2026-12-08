@@ -57,6 +57,7 @@ class TestParse
     private function setUp()
     {
         Cache::setStarkPublicKeys(null);
+        Cache::setStarkPublicKey(null);
         Request::$requests = [];
         $this->privateKeys = [new PrivateKey(), new PrivateKey(), new PrivateKey()];
         Request::$publicKeys = $this->privateKeys;
@@ -127,6 +128,21 @@ class TestParse
         $this->assertSame(2, count(Request::$requests), "request count");
     }
 
+    public function testFetchAlsoFillsTheSingleKeyCache()
+    {
+        $this->setUp();
+        $this->verify();
+        $this->assertSame($this->privateKeys[0]->publicKey()->toPem(), Cache::getStarkPublicKey()->toPem(), "single cached key");
+    }
+
+    public function testKeySetInTheSingleKeyCacheIsUsed()
+    {
+        $this->setUp();
+        Cache::setStarkPublicKey($this->privateKeys[1]->publicKey());
+        $this->assertSame(self::content, $this->verify(), "verified content");
+        $this->assertSame(0, count(Request::$requests), "request count");
+    }
+
     public function testEmptyPublicKeysRaises()
     {
         $this->setUp();
@@ -140,5 +156,7 @@ $test->testSignatureFromSecondKeyIsAccepted();
 $test->testRequestAsksForTenKeys();
 $test->testStaleCacheIsRefetched();
 $test->testNoMatchRefetchesOnce();
+$test->testFetchAlsoFillsTheSingleKeyCache();
+$test->testKeySetInTheSingleKeyCacheIsUsed();
 $test->testEmptyPublicKeysRaises();
 echo "\n\nParse:\n\t- verify against every public key - OK\n";

@@ -56,11 +56,21 @@ class Parse
         return Ecdsa::verify($content, $signature, $publicKey);
     }
 
+    private static function getPublicKey($sdkVersion, $host, $apiVersion, $user, $language, $timeout, $refresh=false)
+    {
+        $publicKeys = self::getPublicKeys($sdkVersion, $host, $apiVersion, $user, $language, $timeout, $refresh);
+        return empty($publicKeys) ? null : $publicKeys[0];
+    }
+
     private static function getPublicKeys($sdkVersion, $host, $apiVersion, $user, $language, $timeout, $refresh=false)
     {
         $publicKeys = Cache::getStarkPublicKeys();
         if (!(is_null($publicKeys)) and !($refresh))
             return $publicKeys;
+        // A key set with Cache::setStarkPublicKey by a caller (pre-warmed or pinned) is still honored.
+        $publicKey = Cache::getStarkPublicKey();
+        if (!(is_null($publicKey)) and !($refresh))
+            return [$publicKey];
 
         $publicKeysJson = Request::fetch(
             $host,
@@ -78,6 +88,7 @@ class Parse
             return PublicKey::fromPem($publicKeyJson["content"]);
         }, $publicKeysJson);
         Cache::setStarkPublicKeys($publicKeys);
+        Cache::setStarkPublicKey(empty($publicKeys) ? null : $publicKeys[0]);
         return $publicKeys;
     }
 }

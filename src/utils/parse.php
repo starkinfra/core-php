@@ -31,20 +31,19 @@ class Parse
             throw new InvalidSignatureError("The provided signature is not valid");
         }
 
-        foreach ([false, true] as $refresh) {
-            $publicKeys = self::getPublicKeys(
-                $sdkVersion,
-                $host,
-                $apiVersion,
-                $user,
-                $language,
-                $timeout,
-                $refresh
-            );
-            foreach ($publicKeys as $publicKey) {
-                if (self::verifySignature($content, $signature, $publicKey)) {
-                    return $content;
-                }
+        // Fetched on every call, as before: a key is trusted only while /public-key lists it.
+        $publicKeys = self::getPublicKeys(
+            $sdkVersion,
+            $host,
+            $apiVersion,
+            $user,
+            $language,
+            $timeout,
+            True
+        );
+        foreach ($publicKeys as $publicKey) {
+            if (self::verifySignature($content, $signature, $publicKey)) {
+                return $content;
             }
         }
 
@@ -58,16 +57,11 @@ class Parse
 
     private static function getPublicKey($sdkVersion, $host, $apiVersion, $user, $language, $timeout, $refresh=false)
     {
-        $publicKeys = self::getPublicKeys($sdkVersion, $host, $apiVersion, $user, $language, $timeout, $refresh);
-        return empty($publicKeys) ? null : $publicKeys[0];
+        return self::getPublicKeys($sdkVersion, $host, $apiVersion, $user, $language, $timeout, $refresh)[0];
     }
 
     private static function getPublicKeys($sdkVersion, $host, $apiVersion, $user, $language, $timeout, $refresh=false)
     {
-        $publicKeys = Cache::getStarkPublicKeys();
-        if (!(is_null($publicKeys)) and !($refresh))
-            return $publicKeys;
-        // A key set with Cache::setStarkPublicKey by a caller (pre-warmed or pinned) is still honored.
         $publicKey = Cache::getStarkPublicKey();
         if (!(is_null($publicKey)) and !($refresh))
             return [$publicKey];
@@ -87,8 +81,8 @@ class Parse
         $publicKeys = array_map(function ($publicKeyJson) {
             return PublicKey::fromPem($publicKeyJson["content"]);
         }, $publicKeysJson);
-        Cache::setStarkPublicKeys($publicKeys);
-        Cache::setStarkPublicKey(empty($publicKeys) ? null : $publicKeys[0]);
+        if (!empty($publicKeys))
+            Cache::setStarkPublicKey($publicKeys[0]);
         return $publicKeys;
     }
 }

@@ -56,7 +56,6 @@ class TestParse
 
     private function setUp()
     {
-        Cache::setStarkPublicKeys(null);
         Cache::setStarkPublicKey(null);
         Request::$requests = [];
         $this->privateKeys = [new PrivateKey(), new PrivateKey(), new PrivateKey()];
@@ -109,23 +108,28 @@ class TestParse
         $this->assertSame(["limit" => 10], Request::$requests[0]["query"], "query");
     }
 
-    public function testStaleCacheIsRefetched()
+    public function testStaleCacheIsNotUsed()
     {
         $this->setUp();
-        Cache::setStarkPublicKeys([(new PrivateKey())->publicKey()]);
+        Cache::setStarkPublicKey((new PrivateKey())->publicKey());
         $this->assertSame(self::content, $this->verify(), "verified content");
         $this->assertSame(1, count(Request::$requests), "request count");
-        $this->assertSame($this->pems($this->privateKeys), array_map(function ($publicKey) {
-            return $publicKey->toPem();
-        }, Cache::getStarkPublicKeys()), "cached keys");
     }
 
-    public function testNoMatchRefetchesOnce()
+    public function testOlderKeyRemovedFromTheApiIsRejected()
+    {
+        $this->setUp();
+        $this->verify();
+        Request::$publicKeys = [$this->privateKeys[0]];
+        $this->assertInvalidSignature();
+    }
+
+    public function testNoMatchFetchesOnce()
     {
         $this->setUp();
         Request::$publicKeys = [new PrivateKey(), new PrivateKey()];
         $this->assertInvalidSignature();
-        $this->assertSame(2, count(Request::$requests), "request count");
+        $this->assertSame(1, count(Request::$requests), "request count");
     }
 
     public function testFetchAlsoFillsTheSingleKeyCache()
@@ -135,12 +139,13 @@ class TestParse
         $this->assertSame($this->privateKeys[0]->publicKey()->toPem(), Cache::getStarkPublicKey()->toPem(), "single cached key");
     }
 
-    public function testKeySetInTheSingleKeyCacheIsUsed()
+    public function testEmptyResponseKeepsTheCachedKey()
     {
         $this->setUp();
-        Cache::setStarkPublicKey($this->privateKeys[1]->publicKey());
-        $this->assertSame(self::content, $this->verify(), "verified content");
-        $this->assertSame(0, count(Request::$requests), "request count");
+        Cache::setStarkPublicKey($this->privateKeys[0]->publicKey());
+        Request::$publicKeys = [];
+        $this->assertInvalidSignature();
+        $this->assertSame($this->privateKeys[0]->publicKey()->toPem(), Cache::getStarkPublicKey()->toPem(), "single cached key");
     }
 
     public function testEmptyPublicKeysRaises()
@@ -154,9 +159,10 @@ class TestParse
 $test = new TestParse();
 $test->testSignatureFromSecondKeyIsAccepted();
 $test->testRequestAsksForTenKeys();
-$test->testStaleCacheIsRefetched();
-$test->testNoMatchRefetchesOnce();
+$test->testStaleCacheIsNotUsed();
+$test->testOlderKeyRemovedFromTheApiIsRejected();
+$test->testNoMatchFetchesOnce();
 $test->testFetchAlsoFillsTheSingleKeyCache();
-$test->testKeySetInTheSingleKeyCacheIsUsed();
+$test->testEmptyResponseKeepsTheCachedKey();
 $test->testEmptyPublicKeysRaises();
 echo "\n\nParse:\n\t- verify against every public key - OK\n";

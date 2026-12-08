@@ -14,7 +14,7 @@ Given a version number MAJOR.MINOR.PATCH, increment:
 
 ## [Unreleased]
 ### Changed
-- signature verification tries every Stark public key returned by the API (up to 10), refetching the list once when none matches.
+- signature verification fetches up to 10 Stark public keys on every call and tries each of them.
 
 ## [0.9.0] - 2026-11-25
 ### Added

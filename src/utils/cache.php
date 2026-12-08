@@ -5,15 +5,15 @@ namespace StarkCore\Utils;
 
 class Cache
 {
-    static private $starkPublicKey;
+    static private $starkPublicKeys;
 
-    static function getStarkPublicKey()
+    static function getStarkPublicKeys()
     {
-        return self::$starkPublicKey;
+        return self::$starkPublicKeys;
     }
     
-    static function setStarkPublicKey($publicKey)
+    static function setStarkPublicKeys($publicKeys)
     {
-        self::$starkPublicKey = $publicKey;
+        self::$starkPublicKeys = $publicKeys;
     }
 }

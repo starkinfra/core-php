@@ -31,17 +31,21 @@ class Parse
             throw new InvalidSignatureError("The provided signature is not valid");
         }
 
-        $publicKey = self::getPublicKey(
-            $sdkVersion,
-            $host,
-            $apiVersion,
-            $user,
-            $language,
-            $timeout,
-            True
-        );
-        if (self::verifySignature($content, $signature, $publicKey)) {
-            return $content;
+        foreach ([false, true] as $refresh) {
+            $publicKeys = self::getPublicKeys(
+                $sdkVersion,
+                $host,
+                $apiVersion,
+                $user,
+                $language,
+                $timeout,
+                $refresh
+            );
+            foreach ($publicKeys as $publicKey) {
+                if (self::verifySignature($content, $signature, $publicKey)) {
+                    return $content;
+                }
+            }
         }
 
         throw new InvalidSignatureError("The provided signature and content do not match the Stark public key");
@@ -52,26 +56,28 @@ class Parse
         return Ecdsa::verify($content, $signature, $publicKey);
     }
 
-    private static function getPublicKey($sdkVersion, $host, $apiVersion, $user, $language, $timeout, $refresh=false)
+    private static function getPublicKeys($sdkVersion, $host, $apiVersion, $user, $language, $timeout, $refresh=false)
     {
-        $publicKey = Cache::getStarkPublicKey();
-        if (!(is_null($publicKey)) and !($refresh))
-            return $publicKey;
+        $publicKeys = Cache::getStarkPublicKeys();
+        if (!(is_null($publicKeys)) and !($refresh))
+            return $publicKeys;
 
-        $pem = Request::fetch(
+        $publicKeysJson = Request::fetch(
             $host,
             $sdkVersion,
             $user,
             "GET",
             "/public-key",
             null,
-            ["limit" => 1],
+            ["limit" => 10],
             $apiVersion,
             $language,
             $timeout
-        )->json()["publicKeys"][0]["content"];
-        $publicKey = PublicKey::fromPem($pem);
-        Cache::setStarkPublicKey($publicKey);
-        return $publicKey;
+        )->json()["publicKeys"];
+        $publicKeys = array_map(function ($publicKeyJson) {
+            return PublicKey::fromPem($publicKeyJson["content"]);
+        }, $publicKeysJson);
+        Cache::setStarkPublicKeys($publicKeys);
+        return $publicKeys;
     }
 }

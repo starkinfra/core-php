@@ -14,7 +14,11 @@ Given a version number MAJOR.MINOR.PATCH, increment:
 
 ## [Unreleased]
 ### Changed
-- signature verification fetches up to 10 Stark public keys on every call and tries each of them.
+- signature verification fetches up to 10 Stark public keys on every call, without using the cached key, and tries them in the order listed until one matches. A key the API stops listing is rejected on the next call
+### Fixed
+- signature verification failing when the key list holds a key that cannot be read (malformed PEM, well-formed DER with another structure, or an algorithm or curve other than secp256k1): that key is skipped and the others are still tried. With no usable key, or an empty list, InvalidSignatureError is raised
+- a /public-key response without a publicKeys list, or that is not JSON, raising a raw Exception during verification; it now raises UnknownError
+- an empty, null, undecodable or wrongly structured signature escaping verification as a raw ValueError, TypeError or Error, or reaching /public-key before being rejected: it now raises InvalidSignatureError without any request. A signature with bytes after the SEQUENCE, an extra element, or integers not in canonical encoding is rejected as invalid before any request, instead of being accepted when the first two integers verify
 
 ## [0.9.0] - 2026-11-25
 ### Added

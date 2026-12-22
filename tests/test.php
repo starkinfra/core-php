@@ -7,6 +7,7 @@ echo "\n\nStarting tests\n";
 
 include_once("testApi.php");
 include_once("testUtf8.php");
+include_once("testApiClient.php");
 include_once("testRestGet.php");
 include_once("testRestRaw.php");
 include_once("testPatchMulti.php");
